@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src blob:; frame-src https://www.openstreetmap.org; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<title>r2si-sool</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=fbf02be6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=fed8a78a">
+<link rel="stylesheet" href="style.css?v=c43b0e8f">
+</head>
+<body>
+<header>
+  <div class="head">
+    <h1><span aria-hidden="true">&gt; </span>r2si-sool<span class="cursor" aria-hidden="true"></span></h1>
+    <button type="button" id="clear" data-tip="Kustuta kogu seis. Seis on salvestatud vaid sellesse brauserisse.">RESTART</button>
+  </div>
+  <p>Abiline geopeituse mõistatusele <a href="https://www.geopeitus.ee/aare/rasimise-ja-soolamise" target="_blank" rel="noopener noreferrer">Räsimise ja soolamise</a>. Vali koordinaat ja sool, arvuta räsi ja võrdle seda autori omaga. Eesmärk on leida ekvivalent autori räsile: <span class="hash" id="intro-hash"></span></p>
+</header>
+<main>
+<section class="tally" id="tally" aria-labelledby="h-tally">
+  <h2 id="h-tally">Staatus</h2>
+  <progress id="tally-progress" value="0" max="1" aria-label="Proovitud variandid"></progress>
+  <p><span id="tally-tried"></span> / <span id="tally-total"></span> varianti proovitud (<span id="tally-percent"></span>)</p>
+  <p class="dim" id="tally-split" hidden>Sina: <span id="tally-you"></span>, automaat: <span id="tally-auto"></span></p>
+  <p id="tally-found" hidden>Õige koordinaadi ja soola paar leitud.</p>
+</section>
+<div class="grid">
+  <section aria-labelledby="h-coords">
+    <h2 id="h-coords">Koordinaadid</h2>
+    <label>Otsi koordinaati <input type="search" id="coord-q" autocomplete="off" spellcheck="false"></label>
+    <div class="list-head"><span aria-hidden="true">#</span>Koordinaat<output id="coord-n"></output></div>
+    <ul class="list" id="coord-list" aria-labelledby="h-coords"></ul>
+  </section>
+
+  <section aria-labelledby="h-salts">
+    <h2 id="h-salts">Soolad</h2>
+    <label>Otsi soola <input type="search" id="salt-q" autocomplete="off" spellcheck="false"></label>
+    <div class="list-head"><span aria-hidden="true">#</span>Sool<output id="salt-n"></output></div>
+    <ul class="list" id="salt-list" aria-labelledby="h-salts"></ul>
+  </section>
+</div>
+<form class="bar" id="check" aria-label="Valitud paar" autocomplete="off">
+  <input type="hidden" id="coord">
+  <input type="hidden" id="salt">
+  <select id="order" hidden><option value="sc">sool + koordinaat</option><option value="cs">koordinaat + sool</option></select>
+  <div class="formula" id="formula">
+    <div class="slot" id="salt-slot">
+      <span class="label" id="salt-label">Sool</span>
+      <div class="box"><button type="button" class="pick" id="salt-now" aria-labelledby="salt-label salt-now"></button><button type="button" class="drop" id="salt-clear" aria-label="Eemalda sool" data-tip="Eemalda sool" hidden>×</button></div>
+    </div>
+    <span class="joint" id="joint" aria-hidden="true"></span>
+    <div class="slot" id="coord-slot">
+      <span class="label" id="coord-label">Koordinaat</span>
+      <div class="box"><button type="button" class="pick" id="coord-now" aria-labelledby="coord-label coord-now"></button><button type="button" class="drop" id="coord-clear" aria-label="Eemalda koordinaat" data-tip="Eemalda koordinaat" hidden>×</button></div>
+    </div>
+  </div>
+  <div class="actions">
+    <label class="quiet" data-tip="Ei ole öeldud, kas soola ja koordinaadi vahele käib mõni märk."><span>Eraldaja<i>:</i></span> <select id="sep"><option value="none">puudub</option><option value="space">tühik</option><option value="colon">koolon</option><option value="newline">reavahetus</option></select></label>
+    <button type="submit" id="calculate">Arvuta räsi</button>
+    <button type="button" class="quiet" id="swap" aria-label="Vaheta järjekord" data-tip="Ei ole öeldud, kas räsimisel oli ees sool või koordinaat."><b>⇄</b> <span>Vaheta<i> järjekord</i></span></button>
+  </div>
+  <p id="status" role="status"></p>
+</form>
+<div class="compare" id="compare" role="group" aria-label="Räside võrdlus" hidden>
+  <span>Sinu räsi</span><span class="digest" id="own-hash" data-tip-truncated></span>
+  <span>Autori räsi</span><span class="digest" id="author-hash" data-tip-truncated></span>
+  <strong id="verdict" aria-hidden="true"><span id="verdict-main"></span> <span id="verdict-next"></span></strong>
+</div>
+<div class="grid">
+  <section class="wide" aria-labelledby="h-map">
+    <h2 id="h-map">Kaart</h2>
+    <div id="map-box"></div>
+    <a id="map-link" target="_blank" rel="noopener noreferrer">Ava suurelt</a>
+  </section>
+
+  <section class="wide" aria-labelledby="h-log">
+    <h2 id="h-log">Ajalugu</h2>
+    <p class="target"><span>Otsitav räsi:</span> <span class="hash" id="target"></span> <button type="button" id="copy" aria-label="Kopeeri räsi" data-tip="Kopeeri räsi"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="sheets" d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/><path class="tick" d="M3 8.5l3.5 3.5L13 4.5"/></svg></button></p>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="h-log">
+      <table>
+        <thead><tr><th scope="col">Koordinaat</th><th scope="col">Sool</th><th scope="col">Kuju</th><th scope="col">Räsi</th><th scope="col">Tulemus</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+    <p id="log-empty" class="dim">Ühtegi paari pole veel kontrollitud.</p>
+  </section>
+
+  <section class="wide" id="automaat" aria-labelledby="h-auto">
+    <details>
+    <summary><h2 id="h-auto">Automaat</h2></summary>
+    <p>Automaat proovib läbi kõik <span id="auto-total"></span> varianti ja jõuab valmis enne, kui kohv jahtub.</p>
+    <dl class="reels">
+      <div><dt>Koordinaat</dt><dd id="reel-coord">---</dd></div>
+      <div><dt>Sool</dt><dd id="reel-salt">---</dd></div>
+      <div><dt>Järjekord</dt><dd id="reel-order">---</dd></div>
+      <div><dt>Eraldaja</dt><dd id="reel-sep">---</dd></div>
+    </dl>
+    <progress id="auto-progress" value="0" max="1" aria-label="Proovitud variandid"></progress>
+    <p class="dim" id="auto-count"></p>
+    <div class="row">
+      <button type="button" id="auto-start" class="primary">Räsi kõik läbi</button>
+      <span id="auto-status" role="status"></span>
+    </div>
+    </details>
+  </section>
+</div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="restart" aria-labelledby="restart-title" aria-describedby="restart-text">
+  <h2 id="restart-title">Alusta otsast?</h2>
+  <p id="restart-text">Kogu seis kustutatakse. Seda ei saa tagasi võtta.</p>
+  <div class="row"><button type="button" id="restart-no" autofocus>Loobu</button><button type="button" id="restart-yes">Kustuta ja alusta</button></div>
+</dialog>
+<script src="data.js?v=d9064a5d"></script>
+<script src="app.js?v=edd60ea7"></script>
+<script src="solver.js?v=b9efa01e"></script>
+<script src="tips.js?v=55159301"></script>
+</body>
+</html>
